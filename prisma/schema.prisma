@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Catálogo fijo de las 100 citas románticas de "Bitácora de Amor"
+model DateItem {
+  id             Int       @id
+  number         Int       @unique
+  title          String
+  description    String
+  category       String
+  requiredPhotos Int       @map("required_photos")
+  completedAt    DateTime? @map("completed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  slots  DateSlot[]
+  memory Memory?
+
+  @@index([completedAt], map: "idx_dates_completed_at")
+  @@index([category], map: "idx_dates_category")
+  @@map("dates")
+}
+
+/// Espacios fotográficos y guías de pose/encuadre/composición por cita
+model DateSlot {
+  id             Int    @id @default(autoincrement())
+  dateId         Int    @map("date_id")
+  slotIndex      Int    @map("slot_index")
+  title          String
+  poseGuide      String @map("pose_guide")
+  framingGuide   String @map("framing_guide")
+  compositionTip String @map("composition_tip")
+
+  date  DateItem @relation(fields: [dateId], references: [id], onDelete: Cascade)
+  photo Photo?
+
+  @@unique([dateId, slotIndex])
+  @@index([dateId], map: "idx_date_slots_date_id")
+  @@map("date_slots")
+}
+
+/// Fotografías subidas (solo JPG/JPEG y PNG), vinculadas a cita y espacio
+model Photo {
+  id           String   @id @default(uuid())
+  dateId       Int      @map("date_id")
+  slotIndex    Int      @map("slot_index")
+  filename     String
+  originalName String   @map("original_name")
+  mimeType     String   @map("mime_type")
+  extension    String
+  sizeBytes    Int      @map("size_bytes")
+  width        Int?
+  height       Int?
+  storagePath  String   @map("storage_path")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+
+  slot DateSlot @relation(fields: [dateId, slotIndex], references: [dateId, slotIndex], onDelete: Cascade)
+
+  @@unique([dateId, slotIndex])
+  @@index([dateId], map: "idx_photos_date_id")
+  @@map("photos")
+}
+
+/// Catálogo de plantillas 100% gratuitas (sin pagos ni bloqueos)
+model Template {
+  id              String  @id
+  name            String
+  description     String
+  layoutType      String  @map("layout_type")
+  supportedCounts Json    @map("supported_counts")
+  minPhotos       Int     @map("min_photos")
+  maxPhotos       Int     @map("max_photos")
+  defaultPalette  Json    @map("default_palette")
+  supportedSizes  Json    @map("supported_sizes")
+  previewConfig   Json    @map("preview_config")
+  isFree          Boolean @default(true) @map("is_free")
+  sortOrder       Int     @default(0) @map("sort_order")
+
+  memories Memory[]
+
+  @@map("templates")
+}
+
+/// Recuerdos personalizados combinando cita, fotos, plantilla, texto, paleta y tamaño
+model Memory {
+  id             String   @id @default(uuid())
+  dateId         Int      @unique @map("date_id")
+  templateId     String   @map("template_id")
+  customTitle    String   @map("custom_title")
+  customMessage  String   @default("") @map("custom_message")
+  paletteId      String   @default("rose-blush") @map("palette_id")
+  paletteColors  Json     @map("palette_colors")
+  printSize      String   @default("A4") @map("print_size")
+  orientation    String   @default("portrait")
+  showDate       Boolean  @default(true) @map("show_date")
+  showDateNumber Boolean  @default(true) @map("show_date_number")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  date     DateItem @relation(fields: [dateId], references: [id], onDelete: Cascade)
+  template Template @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@index([dateId], map: "idx_memories_date_id")
+  @@map("memories")
+}
